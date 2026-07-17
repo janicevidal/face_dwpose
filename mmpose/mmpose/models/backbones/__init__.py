@@ -9,7 +9,7 @@ from .litehrnet import LiteHRNet
 from .mobilenet_v2 import MobileNetV2
 from .mobilenet_v3 import MobileNetV3
 from .mspn import MSPN
-from .pvt import PyramidVisionTransformer, PyramidVisionTransformerV2
+# from .pvt import PyramidVisionTransformer, PyramidVisionTransformerV2
 from .regnet import RegNet
 from .resnest import ResNeSt
 from .resnet import ResNet, ResNetV1d
@@ -29,6 +29,7 @@ from .vipnas_resnet import ViPNAS_ResNet
 from .topformer import Topformer
 from .strideformer import StrideFormer
 from .repghost import RepGhostNet
+from .pvt_star import PyramidVisionTransformer, PyramidVisionTransformerV2, StarPose
 
 __all__ = [
     'AlexNet', 'HourglassNet', 'HourglassAENet', 'HRNet', 'MobileNetV2',
@@ -36,5 +37,5 @@ __all__ = [
     'SEResNet', 'SEResNeXt', 'ShuffleNetV1', 'ShuffleNetV2', 'CPM', 'RSN',
     'MSPN', 'ResNeSt', 'VGG', 'TCN', 'ViPNAS_ResNet', 'ViPNAS_MobileNetV3',
     'LiteHRNet', 'V2VNet', 'HRFormer', 'PyramidVisionTransformer',
-    'PyramidVisionTransformerV2', 'SwinTransformer', 'Topformer', 'StrideFormer', 'RepGhostNet'
+    'PyramidVisionTransformerV2', 'SwinTransformer', 'Topformer', 'StrideFormer', 'RepGhostNet', 'StarPose'
 ]

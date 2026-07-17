@@ -76,14 +76,19 @@ def main():
     debug = False
     # debug = True
     
-    input_dir = "/data/xiaoshuai/body_keypoint/train0609/_images/"
-    anno_dir = "/data/xiaoshuai/body_keypoint/train0609/_annos/"
-    output_dir = "/data/xiaoshuai/body_keypoint/train0609/_box_correct_annos"
+    # input_dir = "/data/xiaoshuai/body_keypoint/train0609/_images/"
+    # anno_dir = "/data/xiaoshuai/body_keypoint/train0609/_annos/"
+    # output_dir = "/data/xiaoshuai/body_keypoint/train0609/_box_correct_annos"
+    
+    input_dir = "/data/xiaoshuai/body_keypoint/train0713/_images/"
+    anno_dir = "/data/xiaoshuai/body_keypoint/train0713/_annos/"
+    output_dir = "/data/xiaoshuai/body_keypoint/train0713/_box_correct_annos"
+    
     # output_dir = "/data/xiaoshuai/body_keypoint/train0609/_box_correct_annos_debug"
     
     os.makedirs(output_dir, exist_ok=True)
     if debug:
-        debug_dir = "/data/xiaoshuai/body_keypoint/train0609/_det_debug_vis"
+        debug_dir = "/data/xiaoshuai/body_keypoint/train0713/_det_debug_vis"
         os.makedirs(debug_dir, exist_ok=True)
 
     # 初始化人体检测模型

@@ -317,6 +317,10 @@ class LiteCCIntegralHead(BaseHead):
             if 'loss_simc' in all_keys:
                 loss_name = 'loss_simc'
                 losses[loss_name] = self.multi_losses[loss_name](pred_simcc, gt_simcc, keypoint_weights)
+            
+            if 'loss_bone' in all_keys:
+                loss_name = 'loss_bone'
+                losses[loss_name] = self.multi_losses[loss_name](coords, gt, keypoint_weights)
 
         # calculate accuracy
         _, avg_acc, _ = simcc_pck_accuracy(

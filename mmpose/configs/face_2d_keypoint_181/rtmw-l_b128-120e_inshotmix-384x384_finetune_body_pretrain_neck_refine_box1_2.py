@@ -155,14 +155,16 @@ train_pipeline = [
 ]
 val_pipeline = [
     dict(type='LoadImage', backend_args=backend_args),
-    dict(type='GetBBoxCenterScale', padding=1.2),
+    # dict(type='GetBBoxCenterScale', padding=1.2),
+    dict(type='GetBBoxCenterScale', padding=1.0),
     dict(type='TopdownAffine', input_size=codec['input_size']),
     dict(type='PackPoseInputs')
 ]
 
 test_pipeline = [
     dict(type='LoadImage', backend_args=backend_args),
-    dict(type='GetBBoxCenterScale'),
+    # dict(type='GetBBoxCenterScale'),
+    dict(type='GetBBoxCenterScale', padding=1.0),
     dict(type='TopdownAffine', input_size=codec['input_size']),
     dict(type='PackPoseInputs')
 ]

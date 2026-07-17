@@ -239,6 +239,114 @@ class Pose2DInferencer(BaseMMPoseInferencer):
             data_infos = [self.pipeline(data_info)]
 
         return data_infos
+    
+    # def preprocess_single(self,
+    #                   input: InputType,
+    #                   index: int,
+    #                   bbox_thr: float = 0.3,
+    #                   nms_thr: float = 0.3,
+    #                   bboxes: Union[List[List], List[np.ndarray],
+    #                                 np.ndarray] = []):
+    #     """Process a single input into a model-feedable format.
+
+    #     Args:
+    #         input (InputType): Input given by user.
+    #         index (int): index of the input
+    #         bbox_thr (float): threshold for bounding box detection.
+    #             Defaults to 0.3.
+    #         nms_thr (float): IoU threshold for bounding box NMS.
+    #             Defaults to 0.3.
+
+    #     Yields:
+    #         Any: Data processed by the ``pipeline`` and ``collate_fn``.
+    #     """
+    #     if isinstance(input, str):
+    #         data_info = dict(img_path=input)
+    #         img = mmcv.imread(input)
+    #     else:
+    #         data_info = dict(img=input, img_path=f'{index}.jpg'.rjust(10, '0'))
+    #         img = input
+    #     h, w = img.shape[:2]
+    #     data_info.update(self.model.dataset_meta)
+
+    #     if self.cfg.data_mode == 'topdown':
+    #         # 1. 执行检测（如果存在 detector）
+    #         if self.detector is not None:
+    #             det_results = self.detector(
+    #                 input, return_datasample=True)['predictions']
+    #             pred_instance = det_results[0].pred_instances.cpu().numpy()
+    #             bboxes = np.concatenate(
+    #                 (pred_instance.bboxes, pred_instance.scores[:, None]),
+    #                 axis=1)
+
+    #             label_mask = np.zeros(len(bboxes), dtype=np.uint8)
+    #             for cat_id in self.det_cat_ids:
+    #                 label_mask = np.logical_or(label_mask,
+    #                                         pred_instance.labels == cat_id)
+
+    #             bboxes = bboxes[np.logical_and(
+    #                 label_mask, pred_instance.scores > bbox_thr)]
+    #             bboxes = bboxes[nms(bboxes, nms_thr)]
+    #         else:
+    #             bboxes = np.empty((0, 5))  # 无检测器，视为无框
+
+    #         # 2. 选择最大面积的 bbox，若无则使用全图框
+    #         if len(bboxes) > 0:
+    #             # 计算面积 (x2-x1)*(y2-y1)
+    #             areas = (bboxes[:, 2] - bboxes[:, 0]) * (bboxes[:, 3] - bboxes[:, 1])
+    #             max_idx = np.argmax(areas)
+    #             best_bbox = bboxes[max_idx, :4]
+    #             best_score = bboxes[max_idx, 4:5]
+    #         else:
+    #             # 无检测框，使用全图框 [0,0,w,h]，得分置为 1.0
+    #             best_bbox = np.array([0, 0, w, h], dtype=np.float32)
+    #             best_score = np.array([1.0], dtype=np.float32)
+
+    #         # 3. 构建单个实例的 pipeline 输入
+    #         inst = data_info.copy()
+    #         inst['bbox'] = best_bbox[None, :]       # shape (1,4)
+    #         inst['bbox_score'] = best_score         # shape (1,)
+    #         data_infos = [self.pipeline(inst)]
+
+    #     else:  # bottom-up
+    #         data_infos = [self.pipeline(data_info)]
+
+    #     return data_infos
+    
+    # def preprocess_single(self,
+    #                   input: InputType,
+    #                   index: int,
+    #                   bbox_thr: float = 0.3,
+    #                   nms_thr: float = 0.3,
+    #                   bboxes: Union[List[List], List[np.ndarray],
+    #                                 np.ndarray] = []):
+    #     """Process a single input into a model-feedable format.
+
+    #     Always uses the whole image as the bounding box for top-down models.
+    #     """
+    #     if isinstance(input, str):
+    #         data_info = dict(img_path=input)
+    #         img = mmcv.imread(input)
+    #     else:
+    #         data_info = dict(img=input, img_path=f'{index}.jpg'.rjust(10, '0'))
+    #         img = input
+
+    #     h, w = img.shape[:2]
+    #     data_info.update(self.model.dataset_meta)
+
+    #     if self.cfg.data_mode == 'topdown':
+    #         # 直接使用全图框 [0, 0, w, h]，置信度设为 1.0
+    #         bbox = np.array([0, 0, w, h], dtype=np.float32)
+    #         score = np.array([1.0], dtype=np.float32)
+    #         inst = data_info.copy()
+    #         inst['bbox'] = bbox[None, :]   # shape (1,4)
+    #         inst['bbox_score'] = score     # shape (1,)
+    #         data_infos = [self.pipeline(inst)]
+    #     else:  # bottom-up
+    #         data_infos = [self.pipeline(data_info)]
+
+    #     return data_infos
+
 
     @torch.no_grad()
     def forward(self,
@@ -276,6 +384,37 @@ class Pose2DInferencer(BaseMMPoseInferencer):
                     ds.pred_instances = ds.pred_instances[
                         ds.pred_instances.bbox_scores > bbox_thr]
         return data_samples
+    
+    # @torch.no_grad()
+    # def forward(self,
+    #             inputs: Union[dict, tuple],
+    #             merge_results: bool = True,
+    #             bbox_thr: float = -1):
+    #     """Performs a forward pass through the model.
+
+    #     Args:
+    #         inputs (Union[dict, tuple]): The input data to be processed. Can
+    #             be either a dictionary or a tuple.
+    #         merge_results (bool, optional): Whether to merge data samples,
+    #             default to True. This is only applicable when the data_mode
+    #             is 'topdown'.
+    #         bbox_thr (float, optional): A threshold for the bounding box
+    #             scores. Bounding boxes with scores greater than this value
+    #             will be retained. Default value is -1 which retains all
+    #             bounding boxes.
+
+    #     Returns:
+    #         A list of data samples with prediction instances.
+    #     """
+    #     data_samples = self.model.test_step(inputs)
+    #     if self.cfg.data_mode == 'topdown' and merge_results:
+    #         data_samples = [merge_data_samples(data_samples)]
+    #     if bbox_thr > 0:
+    #         for ds in data_samples:
+    #             if 'bbox_scores' in ds.pred_instances:
+    #                 ds.pred_instances = ds.pred_instances[
+    #                     ds.pred_instances.bbox_scores > bbox_thr]
+    #     return data_samples
 
     def __call__(
         self,

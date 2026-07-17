@@ -10,6 +10,7 @@ from .regression_label_with_angles import RegressionLabelWithAngles
 from .regression_label_with_angles_hybrid import RegressionLabelWithAnglesHybrid
 from .simcc_label import SimCCLabel
 from .simcc_plus_label import SimCCPlusLabel
+from .simcc_plus_body_label import SimCCPlusBodyLabel
 from .spr import SPR
 from .udp_heatmap import UDPHeatmap
 from .video_pose_lifting import VideoPoseLifting
@@ -17,5 +18,5 @@ from .video_pose_lifting import VideoPoseLifting
 __all__ = [
     'MSRAHeatmap', 'MegviiHeatmap', 'UDPHeatmap', 'RegressionLabel',
     'SimCCLabel', 'IntegralRegressionLabel', 'AssociativeEmbedding', 'SPR',
-    'DecoupledHeatmap', 'VideoPoseLifting', 'ImagePoseLifting', 'SimCCPlusLabel', 'RegressionLabelWithAngles', 'RegressionLabelWithAnglesHybrid'
+    'DecoupledHeatmap', 'VideoPoseLifting', 'ImagePoseLifting', 'SimCCPlusLabel', 'RegressionLabelWithAngles', 'RegressionLabelWithAnglesHybrid', 'SimCCPlusBodyLabel'
 ]

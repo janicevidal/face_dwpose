@@ -358,6 +358,14 @@ class LiteMLEHead(BaseHead):
             if 'loss_mle' in all_keys:
                 loss_name = 'loss_mle'
                 losses[loss_name] = self.multi_losses[loss_name](pred_simcc, target_hms, keypoint_weights)
+                
+            if 'loss_l1' in all_keys:
+                loss_name = 'loss_l1'
+                losses[loss_name] = self.multi_losses[loss_name](coords, gt, keypoint_weights)
+            
+            if 'loss_bone' in all_keys:
+                loss_name = 'loss_bone'
+                losses[loss_name] = self.multi_losses[loss_name](coords, gt, keypoint_weights)
 
         # calculate accuracy
         _, avg_acc, _ = keypoint_pck_accuracy(
