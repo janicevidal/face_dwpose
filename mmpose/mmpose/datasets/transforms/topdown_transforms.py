@@ -2361,3 +2361,197 @@ class TopdownAlignV4_KPTS181(TopdownAlignV4):
         results['input_size'] = self.input_size
         
         return results
+
+    
+@TRANSFORMS.register_module()
+class TopdownAlignMouth(TopdownAlignV4_KPTS181):
+    def __init__(self,
+                 input_size: Tuple[int, int],
+                 mean_face_path: str = '/data/xiaoshuai/teeth_restoration/train_0702/mean_kpts/mouth_mean_local_normalized.npy',
+                 point_set_types: List[str] = ['four', 'val'],
+                 point_set_weights: Optional[List[float]] = None,
+                 max_tries: int = 10,
+                 margin_ratio: float = 0.0,
+                 scale_range: Tuple[float, float] = (0.9, 1.1),
+                 rotation_range: Tuple[float, float] = (-10, 10),
+                 translation_params: Tuple[float, float] = (0, 4.5),
+                 jitter_prob: float = 0.8,
+                 interpolation_method: str = 'random',  # 'random', 'linear', 'nearest'
+                 mouth_width_ratio: float = 0.8,
+                 mouth_height_ratio: float = 0.85) -> None:
+        """
+        Args:
+            mouth_width_ratio: 嘴巴裁剪区域宽度占 input_size[0] 的比例
+            mouth_height_ratio: 嘴巴裁剪区域高度占 input_size[1] 的比例
+        """
+        super().__init__(input_size, mean_face_path, point_set_types,
+                         point_set_weights, max_tries, margin_ratio,
+                         scale_range, rotation_range, translation_params,
+                         jitter_prob, interpolation_method)
+
+        self.four_idx = [0, 5, 10, 16]
+
+        self.target_four =  np.array([[7.920986, 11.262581], [31.131083, 7.2259393], [54.918846, 11.114559], [31.189104, 25.444183]]) 
+        self.target_four[:, 0] *= self.input_size[0] / 64.0
+        self.target_four[:, 1] *= self.input_size[1] / 32.0
+        # target_four = self.mean_face[self.four_idx].copy()
+        # target_four[:, 0] *= self.input_size[0]
+        # target_four[:, 1] *= self.input_size[1]
+        # self.target_four = target_four
+        self.target_center, _, _ = self._get_box(self.target_four)
+        
+        self.mouth_width = self.input_size[0] * mouth_width_ratio
+        self.mouth_height = self.input_size[1] * mouth_height_ratio
+        
+        self.point_sets = {'four': self.four_idx,  'val': self.four_idx}
+    
+    def _load_mean_face(self, path: str) -> np.ndarray:
+        mean_face = np.load(path)
+        assert mean_face.shape == (38, 2), f"均值人脸应为(38, 2)，实际为{mean_face.shape}"
+        mean_face = mean_face.astype(np.float32)
+
+        return mean_face
+    
+    def _preprocess_target_points(self):
+        return (None, None, None, None, None)
+
+    def _get_box(self, points: np.ndarray) -> Tuple[np.ndarray, float, float]:
+        x_coords = points[:, 0]
+        y_coords = points[:, 1]
+        min_x, max_x = np.min(x_coords), np.max(x_coords)
+        min_y, max_y = np.min(y_coords), np.max(y_coords)
+        center = np.array([(min_x + max_x) / 2, (min_y + max_y) / 2])
+        width = max_x - min_x
+        height = max_y - min_y
+        return center, width, height
+
+    def _compose_similarity_transform(self, transform_params: Dict,
+                                      box_center: np.ndarray,
+                                      scale_box: float) -> Dict:
+        M = np.array([[scale_box, 0], [0, scale_box]])
+        B = self.target_center - scale_box * box_center
+        B = B.reshape(-1, 1)
+
+        M_compose = M @ transform_params['M']
+        B_compose = M @ transform_params['B'] + B
+
+        M_inv = np.linalg.inv(M_compose)
+        B_inv = -B_compose
+
+        affine_matrix = np.hstack((M_compose, B_compose.reshape(-1, 1)))
+
+        compose_params = transform_params.copy()
+        compose_params.update({
+            'M': M_compose,
+            'B': B_compose,
+            'M_inv': M_inv,
+            'B_inv': B_inv,
+            'affine_matrix': affine_matrix,
+            'scale': scale_box * transform_params['scale'],
+        })
+        return compose_params
+
+    def _scale_shift_transform_params(self, transform_params: Dict,
+                                      box_center: np.ndarray,
+                                      scale_box: float) -> Dict:
+        # 缩放抖动
+        sigma = (self.scale_range[1] - self.scale_range[0]) / 6.0
+        scale_jittered = scale_box * np.clip(
+            np.random.normal(1.0, sigma),
+            self.scale_range[0], self.scale_range[1]
+        )
+
+        M = np.array([[scale_jittered, 0], [0, scale_jittered]])
+        B = self.target_center - scale_jittered * box_center
+        B = B.reshape(-1, 1)
+
+        M_compose = M @ transform_params['M']
+        B_compose = M @ transform_params['B'] + B
+
+        shift = np.random.normal(self.shift_mu, self.shift_sigma, 2)
+        tx_jittered = B_compose[0, 0] + shift[0]
+        ty_jittered = B_compose[1, 0] + shift[1]
+
+        M_jittered = M_compose
+        B_jittered = np.array([[tx_jittered], [ty_jittered]], dtype=np.float32)
+
+        M_inv = np.linalg.inv(M_jittered)
+        B_inv = -B_jittered
+
+        affine_matrix = np.hstack((M_jittered, B_jittered.reshape(-1, 1)))
+
+        jittered_params = transform_params.copy()
+        jittered_params.update({
+            'M': M_jittered,
+            'B': B_jittered,
+            'M_inv': M_inv,
+            'B_inv': B_inv,
+            'affine_matrix': affine_matrix,
+            'scale': scale_jittered * transform_params['scale'],
+        })
+        return jittered_params
+
+    def transform(self, results: Dict) -> Optional[dict]:
+        img = results['img']
+
+        if results.get('keypoints', None) is None:
+            results['input_size'] = self.input_size
+            return results
+
+        keypoints = results['keypoints'][0]
+        src_four = np.array([keypoints[i] for i in self.four_idx], dtype=np.float32)
+        dst_four = self.target_four.copy()
+
+        base_transform = self.similarity_transform_from_points(src_four, dst_four)
+
+        do_jitter = (self.jitter_prob > 0 and random.random() < self.jitter_prob)
+
+        best_out_of_bounds = len(src_four) + 1
+        best_transform = None
+
+        if do_jitter:
+            for _ in range(self.max_tries):
+                transform = self.rotate_transform_params(base_transform.copy())
+                transformed_four = self._transform_points(src_four, transform['affine_matrix'])
+                box_center, box_width, box_height = self._get_box(transformed_four)
+
+                scale_x = self.mouth_width / box_width
+                scale_y = self.mouth_height / box_height
+                scale_box = min(scale_x, scale_y)
+
+                transform = self._scale_shift_transform_params(transform, box_center, scale_box)
+
+                transformed_all = self._transform_points(keypoints, transform['affine_matrix'])
+                out_of_bounds = self._count_out_of_bounds_points(transformed_all)
+
+                if out_of_bounds == 0:
+                    best_transform = transform
+                    break
+
+                if out_of_bounds < best_out_of_bounds:
+                    best_out_of_bounds = out_of_bounds
+                    best_transform = transform
+        else:
+            transform = base_transform.copy()
+            transformed_four = self._transform_points(src_four, transform['affine_matrix'])
+            box_center, box_width, box_height = self._get_box(transformed_four)
+            scale_x = self.mouth_width / box_width
+            scale_y = self.mouth_height / box_height
+            scale_box = min(scale_x, scale_y)
+            best_transform = self._compose_similarity_transform(transform, box_center, scale_box)
+
+        if best_transform is None:
+            best_transform = base_transform
+
+        img_warped = self.apply_affine_transform(img, best_transform['affine_matrix'])
+        results['img'] = img_warped
+
+        transformed_keypoints = self._transform_points(keypoints, best_transform['affine_matrix'])
+        results['transformed_keypoints'] = np.array([transformed_keypoints])
+
+        results['M_inv'] = np.array([best_transform['M_inv']])
+        results['B_inv'] = np.array([best_transform['B_inv']])
+
+        results['input_size'] = self.input_size
+        
+        return results

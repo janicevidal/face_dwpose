@@ -460,6 +460,7 @@ class RepGhostNet(BaseBackbone):
         reparam_identity=False,
         deploy=False,
         deploy_mtcnn_mean_std=False,
+        inject=True,
         init_cfg=[
             dict(type='Kaiming', layer=['Conv2d']),
             dict(
@@ -475,6 +476,7 @@ class RepGhostNet(BaseBackbone):
         self.out_indices = out_indices
         self.block_shift = block_shift
         self.deploy_mtcnn_mean_std = deploy_mtcnn_mean_std
+        self.inject = inject
 
         # building first layer
         output_channel = _make_divisible(16 * width, 4)
@@ -513,8 +515,9 @@ class RepGhostNet(BaseBackbone):
             
             self.add_module(layer_name, nn.Sequential(*layers))
             self.layers.append(layer_name)
-            
-        self.inj_module = Injection(in_channels=out_feat_chs, out_channels=out_channels)
+        
+        if self.inject:    
+            self.inj_module = Injection(in_channels=out_feat_chs, out_channels=out_channels)
         
     # (非必选) 181 点部署阶段，将检测模型的输入归一化方式 x = (x -127.5) / 128.0 BGR，适应到训练归一化（imagenet 形式）RGB 中
     def adapt_input(self, x):
@@ -544,9 +547,12 @@ class RepGhostNet(BaseBackbone):
             if i in self.out_indices:
                 outs.append(x)
         
-        output = self.inj_module(outs)
-        
-        return [outs[-1], output]
+        if self.inject:
+            output = self.inj_module(outs)
+            
+            return [outs[-1], output]
+        else:
+            return [outs[-1]]
 
     def convert_to_deploy(self):
         repghost_model_convert(self, do_copy=False)

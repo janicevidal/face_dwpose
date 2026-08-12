@@ -288,3 +288,31 @@ print(mean_box_center)
 
 mean_box_size = np.max([square_mean_box[1][0] - square_mean_box[0][0], square_mean_box[2][1] - square_mean_box[0][1]])
 print(mean_box_size)
+
+
+
+## mouth
+center = np.array([31.290005, 13.761816], dtype=np.float32)
+scale = 12.732429
+
+norm_pts = np.array([
+    [-1.8353937, -0.1962890],
+    [-0.0124817, -0.5133252],
+    [1.8558000, -0.2079145],
+    [-0.0079247, 0.9175285]
+], dtype=np.float32)
+
+original = norm_pts * scale + center
+print(original)
+
+
+# c1 = np.mean(original, axis=0)  # shape (1, 2)
+# print(c1)
+# original -= c1
+
+# s1 = np.std(original)  # single value #standard deviation
+
+# print(s1)
+
+# original /= s1
+# print(original)

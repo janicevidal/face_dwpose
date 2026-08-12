@@ -240,8 +240,15 @@ class LiteMLEHead(BaseHead):
             simc_pred_x = C_x / (C_x - 1) * (simc_pred_x - 1 / (2 * C_x))
             simc_pred_y = C_y / (C_y - 1) * (simc_pred_y - 1 / (2 * C_y))
         
+        # if torch.onnx.is_in_onnx_export():
+        #     simc_pred = torch.cat([simc_pred_x, simc_pred_y], dim=-1)
+        #     return simc_pred
         if torch.onnx.is_in_onnx_export():
-            simc_pred = torch.cat([simc_pred_x, simc_pred_y], dim=-1)
+            # simc_pred_x, simc_pred_y 形状均为 [B, K, 1]
+            simc_pred_x = simc_pred_x.squeeze(-1)  # [B, K]
+            simc_pred_y = simc_pred_y.squeeze(-1)  # [B, K]
+            # 顺序拼接：先 x 后 y
+            simc_pred = torch.cat([simc_pred_x, simc_pred_y], dim=1)  # [B, 2*K]
             return simc_pred
         else:
             simc_pred = torch.cat([simc_pred_x, simc_pred_y], dim=-1)

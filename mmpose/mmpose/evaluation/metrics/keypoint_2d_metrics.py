@@ -766,6 +766,8 @@ class NME(BaseMetric):
         'inshot': [77, 113],
         # inshot-181: corresponding to `right-most` and `left-most` eye keypoints
         'inshot-181': [68, 104],
+        # iinshot-mouth-38
+        'inshot-mouth-38': [0, 10],
     }
 
     def __init__(self,
