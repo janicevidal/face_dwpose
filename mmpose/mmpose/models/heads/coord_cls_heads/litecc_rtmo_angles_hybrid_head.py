@@ -123,6 +123,10 @@ class MultiTaskHybridLiteMLEHead(BaseHead):
             :attr:`default_init_cfg` for default settings
         out_sigma (bool): Predict the sigma (the viriance of the joint
             location) together with the joint location. Default: False
+        keypoint_loss_weights (sequence[float], optional): Per-keypoint loss
+            multipliers in landmark order. Multiplied with target validity
+            weights for MLE, RLE and ADL; enable ``use_target_weight`` on each
+            loss. Defaults to None. Does not affect inference or checkpoints.
     """    
     def __init__(
         self,
@@ -148,6 +152,7 @@ class MultiTaskHybridLiteMLEHead(BaseHead):
         rep_conv1x1: bool = False,
         beta: float = 1.0,
         loss_cfg: OptConfigType = None,
+        keypoint_loss_weights: Optional[Sequence[float]] = None,
     ):
 
         if init_cfg is None:
@@ -170,6 +175,17 @@ class MultiTaskHybridLiteMLEHead(BaseHead):
         self.beta = beta
         self.euler_bin = euler_bin
         self.euler_bin_interval = euler_bin_interval
+
+        if keypoint_loss_weights is not None:
+            keypoint_loss_weights = torch.as_tensor(
+                keypoint_loss_weights, dtype=torch.float32)
+            if (keypoint_loss_weights.shape != (out_channels, )
+                    or not torch.isfinite(keypoint_loss_weights).all()
+                    or (keypoint_loss_weights < 0).any()):
+                raise ValueError('keypoint_loss_weights must contain one '
+                                 'finite, non-negative value per keypoint.')
+        self.register_buffer(
+            'keypoint_loss_weights', keypoint_loss_weights, persistent=False)
 
         self.loss_fun = loss
         self.loss_cfg = loss_cfg   
@@ -606,6 +622,10 @@ class MultiTaskHybridLiteMLEHead(BaseHead):
             ],
             dim=0,
         )
+        loss_keypoint_weights = keypoint_weights
+        if self.keypoint_loss_weights is not None:
+            loss_keypoint_weights = (
+                keypoint_weights * self.keypoint_loss_weights)
         
         pred_simcc = (pred_x, pred_y)
         
@@ -623,15 +643,24 @@ class MultiTaskHybridLiteMLEHead(BaseHead):
     
             if 'loss_rle' in all_keys:
                 loss_name = 'loss_rle'
-                losses[loss_name] = self.multi_losses[loss_name](coords, sigma, gt, keypoint_weights)
+                losses[loss_name] = self.multi_losses[loss_name](
+                    coords, sigma, gt, loss_keypoint_weights)
             
             if 'loss_adl' in all_keys:
                 loss_name = 'loss_adl'
-                losses[loss_name] = self.multi_losses[loss_name](coords, gt)
+                losses[loss_name] = self.multi_losses[loss_name](
+                    coords, gt, loss_keypoint_weights)
+
+            if 'loss_closed_eye_geometry' in all_keys:
+                # Infer closure only from calibrated GT. Geometry weights
+                # are independent of the per-landmark MLE/RLE/ADL weights.
+                losses.update(self.multi_losses['loss_closed_eye_geometry'](
+                    coords, gt, keypoint_weights))
             
             if 'loss_mle' in all_keys:
                 loss_name = 'loss_mle'
-                losses[loss_name] = self.multi_losses[loss_name](pred_simcc, target_hms, keypoint_weights)
+                losses[loss_name] = self.multi_losses[loss_name](
+                    pred_simcc, target_hms, loss_keypoint_weights)
             
             if 'loss_angle_ce' in all_keys:
                 loss_name = 'loss_angle_ce'

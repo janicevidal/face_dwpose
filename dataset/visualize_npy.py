@@ -1,73 +1,44 @@
-import os
-import cv2
-import glob
-import numpy as np
+"""Compatibility entry point for NPY calibration with visualization enabled.
 
-def main():    
-    # input_path = "/data/caiachang/video-ldms-ok/TEST/only1face/" 
-    # output_path = '/data/xiaoshuai/facial_lanmark/visualize_test/'
-    
-    # input_path = "/data/xiaoshuai/facial_lanmark/ffhq-aug3d/euler-exp/" 
-    # output_path = '/data/xiaoshuai/facial_lanmark/visualize_euler_exp/'
-    
-    # input_path = "/data/xiaoshuai/facial_lanmark/ffhq-aug3d/euler/" 
-    # output_path = '/data/xiaoshuai/facial_lanmark/visualize_euler/'
-    
-    input_path = "/data/xiaoshuai/facial_lanmark/val_1118_resized" 
-    output_path = '/data/xiaoshuai/facial_lanmark/val_1118_resized_visualize/'
-    
-    if not os.path.exists(output_path):
-        os.makedirs(output_path)
-    
-    if input_path.endswith(('jpg', 'jpeg', 'png', 'JPG', 'JPEG', 'PNG')): 
-        # input single img path
-        input_img_list = [input_path]
-    else: 
-        # input img folder
-        if input_path.endswith('/'):  # solve when path ends with /
-            input_path = input_path[:-1]
-        
-        # scan all the jpg and png images
-        input_img_list = sorted(glob.glob(os.path.join(input_path, '*.[jpJP][pnPN]*[gG]')))
-    
-    test_img_num = len(input_img_list)
-    if test_img_num == 0:
-        raise FileNotFoundError('No input image is found...\n')
+Use calibrate_eye_landmarks.py to save only NPY files by default. Both entry
+points share the same normal/profile eye closure rules and calibration code.
+"""
 
-    for i, img_path in enumerate(input_img_list):
-        img_name = os.path.basename(img_path)
-        print(f'[{i+1}/{test_img_num}] Processing: {img_name}')
-        
-        npy_path = img_path.split(".")[0] + ".npy"
+if __package__:
+    from . import calibrate_eye_landmarks as calibration
+else:
+    import calibrate_eye_landmarks as calibration
 
-        if not os.path.exists(npy_path):
-            import pdb
-            pdb.set_trace()
-        
-        infodict = np.load(npy_path, allow_pickle=True).tolist()
-        
-        # print(infodict.keys())
-        # print(infodict["visibility"])
-        # print(infodict["landmark_verified"])
-        # print(infodict["DFSD_facebbox"])
-        # print(infodict["landmarks208"])
-        # import pdb
-        # pdb.set_trace()
-        
-        landmarks235 = infodict["landmarks208"]
+# Preserve the helpers used by existing annotation tools.
+DEFAULT_INPUT_PATH = calibration.DEFAULT_INPUT_PATH
+DEFAULT_EYE_CLOSE_THRESHOLD = calibration.DEFAULT_EYE_CLOSE_THRESHOLD
+DEFAULT_PROFILE_WIDTH_RATIO = calibration.DEFAULT_PROFILE_WIDTH_RATIO
+EYE_LANDMARKS = calibration.EYE_LANDMARKS
+IMAGE_SUFFIXES = calibration.IMAGE_SUFFIXES
+correct_closed_eyes = calibration.correct_closed_eyes
+draw_landmarks = calibration.draw_landmarks
 
-        bboxes = infodict["DFSD_facebbox"]
-        gtbox = bboxes[0]
-        x1, y1, w, h = gtbox
-        
-        image = cv2.imread(img_path)
-        
-        cv2.rectangle(image, (int(x1), int(y1), int(w), int(h)), (0, 0, 255), 2)
-        
-        for i in range(235):
-            cv2.circle(image, (round(landmarks235[i][0]), round(landmarks235[i][1])), 2, (0, 255, 0), -1)
-        
-        cv2.imwrite(output_path + img_name, image)
+
+def process_image(image_path,
+                  npy_path,
+                  npy_output,
+                  image_output,
+                  threshold,
+                  profile_width_ratio=DEFAULT_PROFILE_WIDTH_RATIO):
+    """Save the calibrated NPY before attempting the overlay."""
+    info, states = calibration.process_npy(npy_path, npy_output, threshold,
+                                           profile_width_ratio)
+    calibration.save_visualization(image_path, image_output, info, states)
+    return states
+
+
+def parse_args(argv=None):
+    return calibration.parse_args(argv, default_visualize=True)
+
+
+def main(argv=None):
+    return calibration.main(
+        argv, default_visualize=True, default_input_path=DEFAULT_INPUT_PATH)
 
 
 if __name__ == '__main__':

@@ -108,6 +108,7 @@ class MultiTaskHybridLiteMLEHead(BaseHead):
         rep_conv1x1: bool = False,
         beta: float = 1.0,
         loss_cfg: OptConfigType = None,
+        keypoint_loss_weights: Optional[Sequence[float]] = None,
     ):
 
         if init_cfg is None:

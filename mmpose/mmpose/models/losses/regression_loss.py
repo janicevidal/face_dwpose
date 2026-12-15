@@ -905,8 +905,13 @@ class AnisotropicDirectionLoss(nn.Module):
 
         delta_2 = torch.where(normal_vector.norm(p=2, dim=-1) < 0.5, delta_2_sy, delta_2_asy)
 
-        delta = delta_2.clamp(min=1e-128).sqrt() # delta_2.sqrt()
-        loss = torch.where(delta < self.scale, 0.5 / self.scale * delta_2, delta - 0.5 * self.scale)
+        # sqrt(0) has an infinite derivative even in an inactive torch.where
+        # branch. Keep that branch finite for exact/collapsed GT predictions.
+        quadratic = delta_2 < self.scale ** 2
+        safe_delta_2 = torch.where(quadratic, torch.ones_like(delta_2), delta_2)
+        delta = safe_delta_2.sqrt()
+        loss = torch.where(quadratic, 0.5 / self.scale * delta_2,
+                           delta - 0.5 * self.scale)
         
         if self.use_target_weight:
             loss *= target_weight
